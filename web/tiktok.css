@@ -609,6 +609,9 @@ html, body {
     align-items: center;
     justify-content: center;
     padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;   /* يخفي العنصر لكن يبقي الـ stream شغال */
 }
 
 .cam-modal.open {
