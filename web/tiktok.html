@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#000000">
+    <title>TikTok</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+        html, body {
+            height: 100%;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        /* ===================================================== */
+        /* TOP BAR                                               */
+        /* ===================================================== */
+
+        .top-bar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 60px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            background: linear-gradient(to bottom, rgba(0,0,0,.7), transparent);
+            pointer-events: none;
+        }
+
+        .top-bar .tab {
+            pointer-events: auto;
+            font-size: 17px;
+            font-weight: 600;
+            color: rgba(255,255,255,.55);
+            cursor: pointer;
+            position: relative;
+            padding: 6px 0;
+            transition: color .2s;
+        }
+
+        .top-bar .tab.active {
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .top-bar .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 24px;
+            height: 2.5px;
+            background: #fff;
+            border-radius: 2px;
+        }
+
+        .top-bar .search-icon {
+            pointer-events: auto;
+            position: absolute;
+            right: 18px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 22px;
+            color: #fff;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ===================================================== */
+        /* FEED                                                  */
+        /* ===================================================== */
+
+        .feed {
+            position: fixed;
+            inset: 0;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .feed::-webkit-scrollbar { display: none; }
+
+        .slide {
+            position: relative;
+            height: 100vh;
+            width: 100%;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slide video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .slide video::-webkit-media-controls { display: none !important; }
+
+        /* ===================================================== */
+        /* RIGHT SIDEBAR (Actions)                               */
+        /* ===================================================== */
+
+        .sidebar {
+            position: absolute;
+            right: 10px;
+            bottom: 110px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 22px;
+            z-index: 20;
+        }
+
+        /* Profile avatar */
+        .profile-avatar {
+            position: relative;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff0050, #ff8c00);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            border: 2px solid #fff;
+            cursor: pointer;
+            margin-bottom: 6px;
+            box-shadow: 0 0 12px rgba(255,0,80,.5);
+        }
+
+        .profile-avatar .follow-badge {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ff0050;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            color: #fff;
+            border: 2px solid #000;
+        }
+
+        /* Action buttons */
+        .action {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            transition: transform .15s ease;
+        }
+
+        .action:active { transform: scale(.9); }
+
+        .action-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: rgba(255,255,255,.12);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: #fff;
+            transition: background .2s;
+        }
+
+        .action.liked .action-icon {
+            color: #ff0050;
+            background: rgba(255,0,80,.15);
+        }
+
+        .action.saved .action-icon {
+            color: #ffd700;
+            background: rgba(255,215,0,.15);
+        }
+
+        .action-count {
+            font-size: 12px;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 1px 4px rgba(0,0,0,.8);
+            letter-spacing: -.2px;
+        }
+
+        /* ===================================================== */
+        /* BOTTOM INFO (username, caption, music)                */
+        /* ===================================================== */
+
+        .bottom-info {
+            position: absolute;
+            left: 0;
+            right: 80px;
+            bottom: 80px;
+            padding: 0 14px 14px;
+            z-index: 10;
+            pointer-events: none;
+            background: linear-gradient(to top, rgba(0,0,0,.7), transparent);
+            padding-top: 60px;
+        }
+
+        .username {
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .username .verified {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #20d5ec;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .caption {
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 10px;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            max-height: 3.5em;
+            overflow: hidden;
+        }
+
+        .music {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #fff;
+            opacity: .9;
+        }
+
+        .music i {
+            animation: musicSpin 3s linear infinite;
+            display: inline-block;
+        }
+
+        @keyframes musicSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        .music .ticker {
+            overflow: hidden;
+            white-space: nowrap;
+            max-width: 200px;
+        }
+
+        .music .ticker span {
+            display: inline-block;
+            animation: ticker 8s linear infinite;
+            padding-right: 40px;
+        }
+
+        @keyframes ticker {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+        }
+
+        /* ===================================================== */
+        /* PROGRESS BAR (top of slide)                           */
+        /* ===================================================== */
+
+        .progress-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: rgba(255,255,255,.15);
+            z-index: 15;
+        }
+
+        .progress-bar .fill {
+            height: 100%;
+            width: 0%;
+            background: #fff;
+            transition: width .1s linear;
+        }
+
+        /* ===================================================== */
+        /* PLAY OVERLAY                                          */
+        /* ===================================================== */
+
+        .play-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,.2);
+            z-index: 8;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .25s ease;
+        }
+
+        .play-overlay.show { opacity: 1; }
+
+        .play-overlay .icon {
+            width: 74px;
+            height: 74px;
+            border-radius: 50%;
+            background: rgba(0,0,0,.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 34px;
+            color: #fff;
+        }
+
+        /* ===================================================== */
+        /* BOTTOM NAVIGATION                                     */
+        /* ===================================================== */
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 58px;
+            background: #000;
+            border-top: 1px solid rgba(255,255,255,.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            z-index: 100;
+            padding-bottom: env(safe-area-inset-bottom, 0);
+        }
+
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            color: rgba(255,255,255,.5);
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color .2s;
+            position: relative;
+            padding: 6px 0;
+        }
+
+        .nav-item.active {
+            color: #fff;
+        }
+
+        .nav-item i {
+            font-size: 22px;
+            line-height: 1;
+        }
+
+        .nav-item .label {
+            font-size: 10px;
+            margin-top: 1px;
+        }
+
+        /* Plus button (center) */
+        .nav-plus {
+            position: relative;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .nav-plus .plus-btn {
+            width: 44px;
+            height: 30px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #20d5ec, #ff0050);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 12px rgba(32,213,236,.4);
+        }
+
+        .nav-plus .plus-btn::before,
+        .nav-plus .plus-btn::after {
+            content: '';
+            position: absolute;
+            background: #fff;
+            border-radius: 2px;
+        }
+
+        .nav-plus .plus-btn::before {
+            width: 18px;
+            height: 2.5px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .nav-plus .plus-btn::after {
+            width: 2.5px;
+            height: 18px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Badge on inbox */
+        .nav-item .badge {
+            position: absolute;
+            top: 2px;
+            right: calc(50% - 18px);
+            background: #ff0050;
+            color: #fff;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 10px;
+            min-width: 16px;
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        /* ===================================================== */
+        /* EMPTY STATE                                           */
+        /* ===================================================== */
+
+        .empty {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            gap: 18px;
+        }
+
+        .empty .icon { font-size: 72px; opacity: .4; }
+        .empty p { color: #94a3b8; font-size: 15px; max-width: 260px; line-height: 1.5; }
+
+        /* ===================================================== */
+        /* COMMENTS DRAWER                                       */
+        /* ===================================================== */
+
+        .drawer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 70vh;
+            background: #1a1a1a;
+            border-radius: 20px 20px 0 0;
+            z-index: 200;
+            transform: translateY(100%);
+            transition: transform .35s cubic-bezier(.25,.8,.25,1);
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 -8px 30px rgba(0,0,0,.5);
+        }
+
+        .drawer.open {
+            transform: translateY(0);
+        }
+
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,.5);
+            z-index: 199;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .3s;
+        }
+
+        .drawer-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .drawer-header {
+            padding: 14px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 700;
+            color: #fff;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+            position: relative;
+        }
+
+        .drawer-header::before {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 36px;
+            height: 4px;
+            background: rgba(255,255,255,.3);
+            border-radius: 4px;
+        }
+
+        .drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .comment-item {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .comment-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .comment-content {
+            flex: 1;
+        }
+
+        .comment-name {
+            font-size: 12px;
+            color: rgba(255,255,255,.5);
+            margin-bottom: 2px;
+        }
+
+        .comment-text {
+            font-size: 14px;
+            color: #fff;
+            line-height: 1.4;
+        }
+
+        .drawer-input {
+            padding: 12px 14px;
+            border-top: 1px solid rgba(255,255,255,.08);
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            background: #1a1a1a;
+        }
+
+        .drawer-input input {
+            flex: 1;
+            height: 38px;
+            border-radius: 20px;
+            background: rgba(255,255,255,.08);
+            border: none;
+            padding: 0 14px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .drawer-input input::placeholder {
+            color: rgba(255,255,255,.4);
+        }
+
+        .drawer-input button {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: #ff0050;
+            border: none;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        /* ===================================================== */
+        /* TOAST                                                 */
+        /* ===================================================== */
+
+        .toast {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%) translateY(40px);
+            background: rgba(30,30,30,.95);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            z-index: 300;
+            opacity: 0;
+            transition: all .3s ease;
+            pointer-events: none;
+            max-width: 80vw;
+            text-align: center;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TOP BAR -->
+    <div class="top-bar">
+        <div class="tab" id="tabFollowing">متابعة</div>
+        <div class="tab active" id="tabForYou">لك</div>
+        <div class="search-icon" id="searchBtn">🔍</div>
+    </div>
+
+    <!-- FEED -->
+    <div id="feedRoot"></div>
+
+    <!-- BOTTOM NAVIGATION -->
+    <div class="bottom-nav">
+        <div class="nav-item active" data-tab="home">
+            <i>🏠</i>
+            <div class="label">الرئيسية</div>
+        </div>
+        <div class="nav-item" data-tab="discover">
+            <i>🔍</i>
+            <div class="label">استكشاف</div>
+        </div>
+        <div class="nav-plus" data-tab="create">
+            <div class="plus-btn"></div>
+        </div>
+        <div class="nav-item" data-tab="inbox">
+            <i>💬</i>
+            <div class="label">الوارد</div>
+            <span class="badge">3</span>
+        </div>
+        <div class="nav-item" data-tab="profile">
+            <i>👤</i>
+            <div class="label">أنا</div>
+        </div>
+    </div>
+
+    <!-- COMMENTS DRAWER -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer" id="commentsDrawer">
+        <div class="drawer-header">التعليقات</div>
+        <div class="drawer-body" id="commentsBody">
+            <div class="comment-item">
+                <div class="comment-avatar">😊</div>
+                <div class="comment-content">
+                    <div class="comment-name">@user123</div>
+                    <div class="comment-text">فيديو رائع! 🔥</div>
+                </div>
+            </div>
+            <div class="comment-item">
+                <div class="comment-avatar">😂</div>
+                <div class="comment-content">
+                    <div class="comment-name">@ahmad</div>
+                    <div class="comment-text">ههههههه لا أستطيع التوقف عن المشاهدة 😂</div>
+                </div>
+            </div>
+            <div class="comment-item">
+                <div class="comment-avatar">💖</div>
+                <div class="comment-content">
+                    <div class="comment-name">@sara</div>
+                    <div class="comment-text">أحب هذا الفيديو ❤️</div>
+                </div>
+            </div>
+        </div>
+        <div class="drawer-input">
+            <input type="text" id="commentInput" placeholder="أضف تعليقاً...">
+            <button id="sendComment">➤</button>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+    'use strict';
+
+    /* ===================================================== */
+    /* TELEGRAM INIT                                         */
+    /* ===================================================== */
+
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+        try {
+            tg.ready();
+            tg.expand();
+            tg.setHeaderColor("#000000");
+            tg.setBackgroundColor("#000000");
+        } catch (e) {}
+    }
+
+    /* ===================================================== */
+    /* STATE                                                 */
+    /* ===================================================== */
+
+    const params = new URLSearchParams(window.location.search);
+    const referralId = params.get("q") || "";
+    let videos = [];
+    let globalMuted = true;
+    let currentTab = "foryou";
+
+    /* ===================================================== */
+    /* TOAST                                                 */
+    /* ===================================================== */
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+
+    function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+    }
+
+    /* ===================================================== */
+    /* NUMBER FORMATTING                                     */
+    /* ===================================================== */
+
+    function formatCount(num) {
+        if (num >= 1000000) return (num / 1000000).toFixed(1).replace(".0", "") + "M";
+        if (num >= 1000) return (num / 1000).toFixed(1).replace(".0", "") + "K";
+        return String(num);
+    }
+
+    function randomBigNumber(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    /* ===================================================== */
+    /* LIKES / SAVES STORAGE                                 */
+    /* ===================================================== */
+
+    function getStored(key) {
+        try { return JSON.parse(localStorage.getItem(key) || "{}"); }
+        catch (e) { return {}; }
+    }
+
+    function setStored(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); }
+        catch (e) {}
+    }
+
+    /* ===================================================== */
+    /* LOAD VIDEOS                                           */
+    /* ===================================================== */
+
+    async function loadVideos() {
+        const root = document.getElementById("feedRoot");
+        try {
+            const resp = await fetch("/api/tiktok/videos");
+            const data = await resp.json();
+
+            if (!data.ok || !data.videos || !data.videos.length) {
+                root.innerHTML = `
+                    <div class="empty">
+                        <div class="icon">🎬</div>
+                        <p>لا توجد فيديوهات بعد</p>
+                    </div>
+                `;
+                return;
+            }
+
+            videos = data.videos;
+            renderFeed(root);
+            initPlayer();
+
+        } catch (err) {
+            console.error(err);
+            root.innerHTML = `
+                <div class="empty">
+                    <div class="icon">📡</div>
+                    <p>خطأ في الاتصال</p>
+                </div>
+            `;
+        }
+    }
+
+    /* ===================================================== */
+    /* RENDER FEED                                           */
+    /* ===================================================== */
+
+    function renderFeed(root) {
+        const slidesHTML = videos.map((v, i) => {
+            // random viral numbers
+            const likes = randomBigNumber(12000, 890000);
+            const comments = randomBigNumber(340, 12400);
+            const saves = randomBigNumber(1500, 78000);
+            const shares = randomBigNumber(89, 5600);
+
+            const safeUser = escapeHtml("user" + referralId);
+            const safeCaption = escapeHtml(v.caption || "");
+            const safeUrl = escapeHtml(v.url);
+
+            return `
+            <div class="slide" data-id="${v.id}" data-index="${i}">
+                <video
+                    src="${safeUrl}"
+                    playsinline
+                    webkit-playsinline
+                    loop
+                    preload="metadata"
+                    ${i === 0 ? "autoplay muted" : ""}
+                ></video>
+
+                <div class="progress-bar"><div class="fill"></div></div>
+
+                <div class="play-overlay" id="overlay-${v.id}">
+                    <div class="icon">▶</div>
+                </div>
+
+                <div class="sidebar">
+                    <div class="profile-avatar" data-action="profile">
+                        👤
+                        <div class="follow-badge">+</div>
+                    </div>
+
+                    <div class="action like" data-id="${v.id}" data-action="like">
+                        <div class="action-icon">🤍</div>
+                        <div class="action-count" id="like-count-${v.id}">${formatCount(likes)}</div>
+                    </div>
+
+                    <div class="action comment" data-id="${v.id}" data-action="comment">
+                        <div class="action-icon">💬</div>
+                        <div class="action-count" id="comment-count-${v.id}">${formatCount(comments)}</div>
+                    </div>
+
+                    <div class="action save" data-id="${v.id}" data-action="save">
+                        <div class="action-icon">🔖</div>
+                        <div class="action-count" id="save-count-${v.id}">${formatCount(saves)}</div>
+                    </div>
+
+                    <div class="action share" data-id="${v.id}" data-action="share">
+                        <div class="action-icon">↗️</div>
+                        <div class="action-count">${formatCount(shares)}</div>
+                    </div>
+                </div>
+
+                <div class="bottom-info">
+                    <div class="username">
+                        <span>@${safeUser}</span>
+                        <span class="verified">✓</span>
+                    </div>
+                    ${safeCaption ? `<div class="caption">${safeCaption}</div>` : ""}
+                    <div class="music">
+                        <i>🎵</i>
+                        <div class="ticker"><span>الصوت الأصلي - @${safeUser} · الصوت الأصلي - @${safeUser}</span></div>
+                    </div>
+                </div>
+            </div>
+            `;
+        }).join("");
+
+        root.innerHTML = `<div class="feed" id="feed">${slidesHTML}</div>`;
+    }
+
+    /* ===================================================== */
+    /* PLAYER                                                */
+    /* ===================================================== */
+
+    function initPlayer() {
+        const feed = document.getElementById("feed");
+        if (!feed) return;
+
+        const slides = Array.from(feed.querySelectorAll(".slide"));
+
+        // IntersectionObserver
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const slide = entry.target;
+                const video = slide.querySelector("video");
+                if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+                    video.muted = globalMuted;
+                    video.play().catch(() => {});
+                } else {
+                    video.pause();
+                }
+            });
+        }, { threshold: [0, 0.6, 0.9], root: feed });
+
+        slides.forEach(s => observer.observe(s));
+
+        // Tap to play/pause
+        slides.forEach(slide => {
+            const video = slide.querySelector("video");
+            const overlay = slide.querySelector(".play-overlay");
+
+            slide.addEventListener("click", (e) => {
+                if (e.target.closest(".sidebar") || e.target.closest(".bottom-info")) return;
+
+                if (video.paused) {
+                    video.play().catch(() => {});
+                    overlay?.classList.remove("show");
+                } else {
+                    video.pause();
+                    overlay?.classList.add("show");
+                }
+            });
+
+            video.addEventListener("play", () => overlay?.classList.remove("show"));
+            video.addEventListener("pause", () => overlay?.classList.add("show"));
+
+            // Progress bar
+            const fill = slide.querySelector(".progress-bar .fill");
+            if (fill) {
+                video.addEventListener("timeupdate", () => {
+                    if (video.duration) {
+                        fill.style.width = (video.currentTime / video.duration * 100) + "%";
+                    }
+                });
+            }
+        });
+
+        // Restore likes/saves
+        const likes = getStored("tt_likes");
+        const saves = getStored("tt_saves");
+
+        document.querySelectorAll(".action.like").forEach(el => {
+            const id = el.dataset.id;
+            if (likes[id]) {
+                el.classList.add("liked");
+                el.querySelector(".action-icon").textContent = "❤️";
+            }
+        });
+
+        document.querySelectorAll(".action.save").forEach(el => {
+            const id = el.dataset.id;
+            if (saves[id]) {
+                el.classList.add("saved");
+                el.querySelector(".action-icon").textContent = "🔐";
+            }
+        });
+
+        // Autoplay first
+        setTimeout(() => {
+            if (slides[0]) {
+                const v = slides[0].querySelector("video");
+                if (v) { v.muted = globalMuted; v.play().catch(() => {}); }
+            }
+        }, 300);
+    }
+
+    /* ===================================================== */
+    /* ACTION HANDLERS (Event Delegation)                    */
+    /* ===================================================== */
+
+    document.addEventListener("click", (e) => {
+        const actionEl = e.target.closest("[data-action]");
+        if (!actionEl) return;
+
+        const action = actionEl.dataset.action;
+        const id = actionEl.dataset.id;
+
+        if (action === "like") {
+            e.stopPropagation();
+            handleLike(actionEl, id);
+        } else if (action === "save") {
+            e.stopPropagation();
+            handleSave(actionEl, id);
+        } else if (action === "comment") {
+            e.stopPropagation();
+            openComments();
+        } else if (action === "share") {
+            e.stopPropagation();
+            handleShare();
+        } else if (action === "profile") {
+            e.stopPropagation();
+            showToast("الملف الشخصي: @" + "user" + referralId);
+        }
+    });
+
+    function handleLike(el, id) {
+        const likes = getStored("tt_likes");
+        const icon = el.querySelector(".action-icon");
+        const isLiked = !!likes[id];
+
+        if (isLiked) {
+            delete likes[id];
+            el.classList.remove("liked");
+            icon.textContent = "🤍";
+        } else {
+            likes[id] = true;
+            el.classList.add("liked");
+            icon.textContent = "❤️";
+        }
+
+        setStored("tt_likes", likes);
+        haptic("selection");
+    }
+
+    function handleSave(el, id) {
+        const saves = getStored("tt_saves");
+        const icon = el.querySelector(".action-icon");
+        const isSaved = !!saves[id];
+
+        if (isSaved) {
+            delete saves[id];
+            el.classList.remove("saved");
+            icon.textContent = "🔖";
+            showToast("تم إزالة الحفظ");
+        } else {
+            saves[id] = true;
+            el.classList.add("saved");
+            icon.textContent = "🔐";
+            showToast("تم الحفظ");
+        }
+
+        setStored("tt_saves", saves);
+        haptic("selection");
+    }
+
+    function handleShare() {
+        const url = window.location.href;
+        if (tg) {
+            try {
+                tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url));
+                return;
+            } catch (e) {}
+        }
+        if (navigator.share) {
+            navigator.share({ url }).catch(() => {});
+        } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(() => showToast("تم نسخ الرابط")).catch(() => {});
+        }
+    }
+
+    /* ===================================================== */
+    /* COMMENTS DRAWER                                       */
+    /* ===================================================== */
+
+    const drawer = document.getElementById("commentsDrawer");
+    const backdrop = document.getElementById("drawerBackdrop");
+    const sendBtn = document.getElementById("sendComment");
+    const commentInput = document.getElementById("commentInput");
+
+    function openComments() {
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+        haptic("selection");
+    }
+
+    function closeComments() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+    }
+
+    backdrop.addEventListener("click", closeComments);
+
+    sendBtn.addEventListener("click", () => {
+        const txt = commentInput.value.trim();
+        if (!txt) return;
+
+        const body = document.getElementById("commentsBody");
+        const el = document.createElement("div");
+        el.className = "comment-item";
+        el.innerHTML = `
+            <div class="comment-avatar">👤</div>
+            <div class="comment-content">
+                <div class="comment-name">@user${escapeHtml(referralId)}</div>
+                <div class="comment-text">${escapeHtml(txt)}</div>
+            </div>
+        `;
+        body.appendChild(el);
+        body.scrollTop = body.scrollHeight;
+        commentInput.value = "";
+        showToast("تم إرسال التعليق");
+    });
+
+    commentInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sendBtn.click();
+    });
+
+    /* ===================================================== */
+    /* TOP TABS                                              */
+    /* ===================================================== */
+
+    const tabForYou = document.getElementById("tabForYou");
+    const tabFollowing = document.getElementById("tabFollowing");
+
+    tabForYou.addEventListener("click", () => {
+        tabForYou.classList.add("active");
+        tabFollowing.classList.remove("active");
+        currentTab = "foryou";
+    });
+
+    tabFollowing.addEventListener("click", () => {
+        tabFollowing.classList.add("active");
+        tabForYou.classList.remove("active");
+        currentTab = "following";
+        showToast("لا توجد فيديوهات من المتابَعين");
+    });
+
+    /* ===================================================== */
+    /* BOTTOM NAVIGATION                                     */
+    /* ===================================================== */
+
+    document.querySelectorAll(".nav-item").forEach(item => {
+        item.addEventListener("click", () => {
+            const tab = item.dataset.tab;
+            document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+            item.classList.add("active");
+
+            if (tab === "home") {
+                showToast("الرئيسية");
+            } else if (tab === "discover") {
+                showToast("استكشاف (قريباً)");
+            } else if (tab === "inbox") {
+                showToast("صندوق الوارد (قريباً)");
+            } else if (tab === "profile") {
+                showToast("الملف الشخصي");
+            }
+        });
+    });
+
+    document.querySelector(".nav-plus").addEventListener("click", () => {
+        showToast("رفع فيديو جديد (قريباً)");
+    });
+
+    /* ===================================================== */
+    /* SEARCH                                                */
+    /* ===================================================== */
+
+    document.getElementById("searchBtn").addEventListener("click", () => {
+        showToast("البحث (قريباً)");
+    });
+
+    /* ===================================================== */
+    /* HAPTIC                                                */
+    /* ===================================================== */
+
+    function haptic(type) {
+        try {
+            if (!tg?.HapticFeedback) return;
+            if (type === "selection") tg.HapticFeedback.selectionChanged();
+            else if (type === "success") tg.HapticFeedback.notificationOccurred("success");
+        } catch (e) {}
+    }
+
+    /* ===================================================== */
+    /* ESCAPE HTML                                           */
+    /* ===================================================== */
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    /* ===================================================== */
+    /* INIT                                                  */
+    /* ===================================================== */
+
+    loadVideos();
+
+})();
+</script>
+
+</body>
+</html>
