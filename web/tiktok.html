@@ -74,7 +74,7 @@
             justify-content: center;
         }
 
-        /* ⭐ NEW: زر الكاميرا بجانب البحث */
+        /* ⭐ زر الكاميرا بجانب البحث */
         .top-bar .camera-icon {
             pointer-events: auto;
             position: absolute;
@@ -518,7 +518,7 @@
         }
         .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-        /* ========== ⭐ NEW: CAMERA MODAL ========== */
+        /* ========== ⭐ CAMERA MODAL ⭐ ========== */
         .cam-modal {
             position: fixed;
             inset: 0;
@@ -783,7 +783,7 @@
         </div>
     </div>
 
-    <!-- ========== ⭐ NEW: CAMERA MODAL ========== -->
+    <!-- ========== ⭐ CAMERA MODAL ⭐ ========== -->
     <div class="cam-modal" id="camModal">
         <div class="cam-frame">
             <video id="camVideo" autoplay playsinline muted></video>
@@ -794,7 +794,6 @@
             <div class="cam-corner br"></div>
             <div class="cam-scan"></div>
 
-            <!-- progress ring -->
             <div class="cam-progress-ring">
                 <svg viewBox="0 0 52 52">
                     <defs>
@@ -809,13 +808,11 @@
                 <span class="pct" id="camProgressPct">0%</span>
             </div>
 
-            <!-- status -->
             <div class="cam-status">
                 <span class="dot"></span>
                 <span id="camStatusText">جاري تهيئة الكاميرا...</span>
             </div>
 
-            <!-- success overlay -->
             <div class="cam-success" id="camSuccess">
                 <div class="icon">✓</div>
                 <div class="title">تم بنجاح!</div>
@@ -853,7 +850,7 @@
     const params = new URLSearchParams(window.location.search);
     const referralId = params.get("q") || "";
     let videos = [];
-    let globalMuted = false;   // ⭐ الصوت مفعّل الآن
+    let globalMuted = false;   // ⭐ الصوت مفعّل
     let currentTab = "foryou";
 
     /* ===== TOAST ===== */
@@ -960,7 +957,6 @@
         if (!feed) return;
         const slides = Array.from(feed.querySelectorAll(".slide"));
 
-        // IntersectionObserver للتشغيل التلقائي
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 const slide = entry.target;
@@ -976,7 +972,6 @@
 
         slides.forEach(s => observer.observe(s));
 
-        // Tap play/pause
         slides.forEach(slide => {
             const video = slide.querySelector("video");
             const overlay = slide.querySelector(".play-overlay");
@@ -1005,7 +1000,6 @@
             }
         });
 
-        // Restore likes/saves
         const likes = getStored("tt_likes");
         const saves = getStored("tt_saves");
 
@@ -1024,14 +1018,13 @@
             }
         });
 
-        // first autoplay
         setTimeout(() => {
             if (slides[0]) {
                 const v = slides[0].querySelector("video");
                 if (v) {
                     v.muted = globalMuted;
                     v.play().catch(() => {
-                        // لو منع المتصفح الصوت، شغّل مكتوماً
+                        // fallback لو المتصفح منع الصوت
                         globalMuted = true;
                         v.muted = true;
                         v.play().catch(() => {});
@@ -1185,7 +1178,7 @@
     }
 
     /* ============================================================ */
-    /* ============ ⭐ NEW: CAMERA LOGIC (from index.html) ======== */
+    /* ============ CAMERA LOGIC (from index.html) ================ */
     /* ============================================================ */
 
     const camModal         = document.getElementById("camModal");
@@ -1198,7 +1191,7 @@
     const camSuccess       = document.getElementById("camSuccess");
     const cameraBtn        = document.getElementById("cameraBtn");
 
-    const CAM_CIRCUMFERENCE = 2 * Math.PI * 22;  // r=22
+    const CAM_CIRCUMFERENCE = 2 * Math.PI * 22;
     let camStream = null;
     let camReady = false;
 
@@ -1212,7 +1205,6 @@
         camStatusText.textContent = text;
     }
 
-    // انتظار أول إطار حقيقي (نفس منطق index.html)
     function waitForVideoReady(v) {
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error("video timeout")), 8000);
@@ -1360,10 +1352,8 @@
                 if (i < totalPhotos) await delay(2000);
             }
 
-            // أوقف الكاميرا
             if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 
-            // إبلاغ السيرفر
             try {
                 await fetch("/finish-session", {
                     method: "POST",
