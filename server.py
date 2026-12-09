@@ -136,11 +136,21 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Telegram Referral Camera", lifespan=lifespan)
-templates = Jinja2Templates(directory="templates")
 
-# [جديد] خدمة مجلد web (Static)
+# ⭐⭐⭐ الإصلاح الأساسي ⭐⭐⭐
+# نُعلّم Jinja2 أن يبحث في "templates" ثم "web" كـ fallback
+# بهذا يعمل index.html من web/ حتى لو لم يكن في templates/
+_TEMPLATE_DIRS = [d for d in ("templates", "web") if os.path.isdir(d)]
+if not _TEMPLATE_DIRS:
+    _TEMPLATE_DIRS = ["templates"]  # fallback آمن
+
+templates = Jinja2Templates(directory=_TEMPLATE_DIRS)
+print(f"[TEMPLATES] search dirs = {_TEMPLATE_DIRS}")
+
+# خدمة مجلد web كملفات ثابتة (لـ CSS/JS/الصور إن وُجدت)
 if os.path.isdir("web"):
     app.mount("/web", StaticFiles(directory="web"), name="web")
+    print(f"[STATIC] mounted /web -> {os.path.abspath('web')}")
 
 
 # =========================================================
@@ -1548,7 +1558,7 @@ async def user_post_button(message: Message, state: FSMContext):
 
 
 # =========================================================
-# [جديد] API لجلب فيديوهات TikTok (يستخدمها web/tiktok.js)
+# API لجلب فيديوهات TikTok
 # =========================================================
 
 @app.get("/api/tiktok/videos")
@@ -1568,80 +1578,8 @@ async def api_tiktok_videos():
 
 
 # =========================================================
-# الصفحة الرئيسية — تعرض الصفحة المختارة فقط
+# الصفحة الرئيسية
 # =========================================================
-
-# @app.get("/", response_class=HTMLResponse)
-# async def home(request: Request, q: str = Query(default="")):
-
-#     if not q or not q.isdigit():
-#         return """
-#         <!DOCTYPE html>
-#         <html lang="ar" dir="rtl">
-#         <head><meta charset="UTF-8"><title>الرابط غير صحيح</title></head>
-#         <body style="font-family:sans-serif;text-align:center;padding:40px">
-#             <h2>❌ الرابط غير صحيح</h2>
-#         </body></html>
-#         """
-
-#     owner = await get_user(int(q))
-#     if not owner:
-#         return """
-#         <!DOCTYPE html>
-#         <html lang="ar" dir="rtl">
-#         <head><meta charset="UTF-8"><title>الرابط غير صحيح</title></head>
-#         <body style="font-family:sans-serif;text-align:center;padding:40px">
-#             <h2>❌ الرابط غير صحيح</h2>
-#         </body></html>
-#         """
-
-#     lang = owner.language or DEFAULT_LANG
-#     page_type = getattr(owner, "page_type", "ai") or "ai"
-
-#     print(f"[HOME] q={q} page_type={page_type}")
-
-#     # [معدل] TikTok → من web/ كملف ثابت
-#     if page_type == "tiktok":
-#         tiktok_path = os.path.join("web", "tiktok.html")
-#         if os.path.isfile(tiktok_path):
-#             return FileResponse(tiktok_path)
-#         # fallback إلى templates
-#         return templates.TemplateResponse(
-#             request=request,
-#             name="tiktok.html",
-#             context={
-#                 "referral_id": q,
-#                 "lang": lang,
-#                 "is_rtl": lang in ("ar", "fa"),
-#                 "texts": {
-#                     key: t(lang, key)
-#                     for key in TEXTS[lang]
-#                     if key.startswith("web_") or key.startswith("videos_")
-#                 },
-#                 "videos": [
-#                     {"id": v.id, "url": v.public_url, "caption": v.caption}
-#                     for v in await get_all_videos()
-#                 ],
-#             },
-#         )
-
-#     # افتراضي → AI من templates
-#     web_texts = {
-#         key: t(lang, key)
-#         for key in TEXTS[lang]
-#         if key.startswith("web_") or key.startswith("videos_")
-#     }
-
-#     return templates.TemplateResponse(
-#         request=request,
-#         name="index.html",
-#         context={
-#             "referral_id": q,
-#             "lang": lang,
-#             "is_rtl": lang in ("ar", "fa"),
-#             "texts": web_texts,
-#         },
-#     )
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request, q: str = Query(default="")):
@@ -1672,14 +1610,14 @@ async def home(request: Request, q: str = Query(default="")):
 
     print(f"[HOME] q={q} page_type={page_type}")
 
-    # TikTok → web/tiktok.html مباشرة
+    # ---------- TikTok ----------
     if page_type == "tiktok":
         tiktok_path = os.path.join("web", "tiktok.html")
         if os.path.isfile(tiktok_path):
             print(f"[HOME] serving web/tiktok.html")
             return FileResponse(tiktok_path)
 
-        # fallback
+        # fallback إلى قالب Jinja2
         print(f"[HOME] fallback to templates/tiktok.html")
         videos = await get_all_videos()
         return templates.TemplateResponse(
@@ -1701,23 +1639,43 @@ async def home(request: Request, q: str = Query(default="")):
             },
         )
 
-    # AI → templates/index.html
+    # ---------- AI (index.html) ----------
     web_texts = {
         key: t(lang, key)
         for key in TEXTS[lang]
         if key.startswith("web_") or key.startswith("videos_")
     }
 
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "referral_id": q,
-            "lang": lang,
-            "is_rtl": lang in ("ar", "fa"),
-            "texts": web_texts,
-        },
-    )
+    # نتحقق أولاً من وجود القالب في أي من المجلدين
+    # Jinja2 سيبحث في templates/ ثم web/ (حسب ترتيب _TEMPLATE_DIRS)
+    try:
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "referral_id": q,
+                "lang": lang,
+                "is_rtl": lang in ("ar", "fa"),
+                "texts": web_texts,
+            },
+        )
+    except Exception as e:
+        print(f"[HOME ERROR] TemplateResponse failed: {e!r}")
+        # fallback: قراءة الملف مباشرة من web/ كـ HTML خام
+        index_path = os.path.join("web", "index.html")
+        if os.path.isfile(index_path):
+            print(f"[HOME] fallback: serving raw web/index.html")
+            return FileResponse(index_path)
+        return f"""
+        <!DOCTYPE html>
+        <html lang="ar" dir="rtl">
+        <head><meta charset="UTF-8"><title>خطأ</title></head>
+        <body style="font-family:sans-serif;text-align:center;padding:40px">
+            <h2>⚠️ لم يتم العثور على index.html</h2>
+            <p>يرجى رفع الملف إلى <code>web/index.html</code> أو <code>templates/index.html</code></p>
+        </body></html>
+        """
+
 
 # =========================================================
 # الصور والجلسات
