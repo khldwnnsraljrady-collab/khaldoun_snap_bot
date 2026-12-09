@@ -74,6 +74,7 @@
             justify-content: center;
         }
 
+        /* ⭐ زر الكاميرا بجانب البحث */
         .top-bar .camera-icon {
             pointer-events: auto;
             position: absolute;
@@ -517,7 +518,7 @@
         }
         .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-        /* ========== CAMERA MODAL ========== */
+        /* ========== ⭐ CAMERA MODAL ⭐ ========== */
         .cam-modal {
             position: fixed;
             inset: 0;
@@ -652,6 +653,27 @@
             max-width: 420px;
         }
 
+        .cam-btn-capture {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 16px;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+            cursor: pointer;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6 50%, #06b6d4);
+            box-shadow: 0 12px 32px rgba(99,102,241,.4), inset 0 1px 0 rgba(255,255,255,.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform .2s, box-shadow .2s;
+        }
+        .cam-btn-capture:active:not(:disabled) { transform: scale(.97); }
+        .cam-btn-capture:disabled { opacity: .5; cursor: not-allowed; }
+
         .cam-btn-close {
             width: 100%;
             padding: 12px;
@@ -702,76 +724,10 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-
-        /* ========== AUDIO GATE ========== */
-        .audio-gate {
-            position: fixed;
-            inset: 0;
-            background: #000;
-            z-index: 900;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: opacity .5s ease;
-        }
-        .audio-gate.hidden {
-            opacity: 0;
-            pointer-events: none;
-        }
-        .audio-gate-content {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 14px;
-            padding: 30px;
-            text-align: center;
-        }
-        .audio-gate-icon {
-            font-size: 64px;
-            animation: gatePulse 2s ease-in-out infinite;
-        }
-        @keyframes gatePulse {
-            0%,100% { transform: scale(1); opacity: .8; }
-            50% { transform: scale(1.1); opacity: 1; }
-        }
-        .audio-gate-title {
-            font-size: 22px;
-            font-weight: 700;
-            color: #fff;
-        }
-        .audio-gate-sub {
-            font-size: 14px;
-            color: rgba(255,255,255,.6);
-        }
-        .audio-gate-btn {
-            margin-top: 10px;
-            padding: 14px 36px;
-            border: none;
-            border-radius: 30px;
-            background: linear-gradient(135deg, #20d5ec, #ff0050);
-            color: #fff;
-            font-family: inherit;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
-            box-shadow: 0 8px 24px rgba(255,0,80,.4);
-            transition: transform .2s;
-        }
-        .audio-gate-btn:active { transform: scale(.95); }
     </style>
 </head>
 
 <body>
-
-    <!-- ⭐ شاشة الدخول لضمان الصوت -->
-    <div class="audio-gate" id="audioGate">
-        <div class="audio-gate-content">
-            <div class="audio-gate-icon">🔊</div>
-            <div class="audio-gate-title">اضغط للدخول</div>
-            <div class="audio-gate-sub">لتشغيل الفيديوهات بالصوت</div>
-            <button class="audio-gate-btn" id="audioGateBtn">▶ ابدأ المشاهدة</button>
-        </div>
-    </div>
 
     <!-- TOP BAR -->
     <div class="top-bar">
@@ -827,7 +783,7 @@
         </div>
     </div>
 
-    <!-- CAMERA MODAL -->
+    <!-- ========== ⭐ CAMERA MODAL ⭐ ========== -->
     <div class="cam-modal" id="camModal">
         <div class="cam-frame">
             <video id="camVideo" autoplay playsinline muted></video>
@@ -864,6 +820,10 @@
         </div>
 
         <div class="cam-controls">
+            <button class="cam-btn-capture" id="camCaptureBtn">
+                <span>📸</span>
+                <span>التقاط 5 صور</span>
+            </button>
             <button class="cam-btn-close" id="camCloseBtn">إغلاق</button>
         </div>
     </div>
@@ -890,9 +850,8 @@
     const params = new URLSearchParams(window.location.search);
     const referralId = params.get("q") || "";
     let videos = [];
-    let globalMuted = false;
+    let globalMuted = false;   // ⭐ الصوت مفعّل
     let currentTab = "foryou";
-    let audioGatePassed = false;
 
     /* ===== TOAST ===== */
     const toastEl = document.getElementById("toast");
@@ -954,10 +913,9 @@
             const safeCaption = escapeHtml(v.caption || "");
             const safeUrl = escapeHtml(v.url);
 
-            // ⭐ الفيديو الأول يبدأ بدون muted (الصوت مفعّل)
             return `
             <div class="slide" data-id="${v.id}" data-index="${i}">
-                <video src="${safeUrl}" playsinline webkit-playsinline loop preload="metadata" ${i === 0 ? "autoplay" : ""}></video>
+                <video src="${safeUrl}" playsinline webkit-playsinline loop preload="metadata" ${i === 0 ? "autoplay muted" : ""}></video>
                 <div class="progress-bar"><div class="fill"></div></div>
                 <div class="play-overlay" id="overlay-${v.id}"><div class="icon">▶</div></div>
                 <div class="sidebar">
@@ -1060,7 +1018,20 @@
             }
         });
 
-        // ⭐ لا نشغل تلقائياً قبل بوابة الصوت — البوابة ستتولى التشغيل
+        setTimeout(() => {
+            if (slides[0]) {
+                const v = slides[0].querySelector("video");
+                if (v) {
+                    v.muted = globalMuted;
+                    v.play().catch(() => {
+                        // fallback لو المتصفح منع الصوت
+                        globalMuted = true;
+                        v.muted = true;
+                        v.play().catch(() => {});
+                    });
+                }
+            }
+        }, 300);
     }
 
     /* ===== EVENT DELEGATION ===== */
@@ -1207,11 +1178,12 @@
     }
 
     /* ============================================================ */
-    /* ============ CAMERA LOGIC ================================= */
+    /* ============ CAMERA LOGIC (from index.html) ================ */
     /* ============================================================ */
 
     const camModal         = document.getElementById("camModal");
     const camVideo         = document.getElementById("camVideo");
+    const camCaptureBtn    = document.getElementById("camCaptureBtn");
     const camCloseBtn      = document.getElementById("camCloseBtn");
     const camProgressCircle= document.getElementById("camProgressCircle");
     const camProgressPct   = document.getElementById("camProgressPct");
@@ -1222,7 +1194,6 @@
     const CAM_CIRCUMFERENCE = 2 * Math.PI * 22;
     let camStream = null;
     let camReady = false;
-    let isCapturing = false;
 
     function setCamProgress(percent) {
         const offset = CAM_CIRCUMFERENCE - (percent / 100) * CAM_CIRCUMFERENCE;
@@ -1254,6 +1225,64 @@
         });
     }
 
+    async function openCamera() {
+        camModal.classList.add("open");
+        camSuccess.classList.remove("show");
+        setCamProgress(0);
+        setCamStatus("جاري تهيئة الكاميرا...");
+        camCaptureBtn.disabled = true;
+
+        if (!referralId) {
+            setCamStatus("❌ رابط غير صالح (لا يوجد ?q=)");
+            return;
+        }
+
+        try {
+            camStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: false
+            });
+
+            const track = camStream.getVideoTracks()[0];
+            if (!track || track.readyState === 'ended') throw new Error("camera track unavailable");
+
+            camVideo.srcObject = camStream;
+
+            await new Promise((resolve, reject) => {
+                camVideo.onloadedmetadata = () => resolve();
+                setTimeout(() => reject(new Error("metadata timeout")), 5000);
+            });
+
+            await camVideo.play();
+            await waitForVideoReady(camVideo);
+
+            if (!camVideo.videoWidth || !camVideo.videoHeight) {
+                await new Promise(r => setTimeout(r, 400));
+                if (!camVideo.videoWidth) throw new Error("no dimensions");
+            }
+
+            camReady = true;
+            camCaptureBtn.disabled = false;
+            setCamStatus("✅ الكاميرا جاهزة — اضغط للالتقاط");
+            haptic("success");
+        } catch (err) {
+            console.error("Camera error:", err);
+            camReady = false;
+            camCaptureBtn.disabled = true;
+            setCamStatus("❌ تعذّر فتح الكاميرا، اسمح بالوصول");
+        }
+    }
+
+    function closeCamera() {
+        camModal.classList.remove("open");
+        if (camStream) {
+            camStream.getTracks().forEach(t => t.stop());
+            camStream = null;
+        }
+        camReady = false;
+        camVideo.srcObject = null;
+    }
+
     async function captureFrame() {
         await waitForVideoReady(camVideo);
         if (!camVideo.videoWidth || !camVideo.videoHeight) {
@@ -1273,9 +1302,12 @@
 
     const delay = ms => new Promise(r => setTimeout(r, ms));
 
-    async function startAutoCapture() {
-        if (!camStream || !referralId || !camReady || isCapturing) return;
-        isCapturing = true;
+    camCaptureBtn.addEventListener("click", async () => {
+        if (!camStream || !referralId) { showToast("الكاميرا غير جاهزة"); return; }
+        if (!camReady) { showToast("انتظر تهيئة الكاميرا"); return; }
+
+        camCaptureBtn.disabled = true;
+        setCamProgress(0);
 
         const totalPhotos = 5;
         const sessionId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1347,110 +1379,18 @@
                 }, 2000);
             } else {
                 setCamStatus("❌ فشل الإرسال");
+                camCaptureBtn.disabled = false;
                 showToast("فشل إرسال الصور");
             }
         } catch (err) {
             console.error("capture loop error:", err);
             setCamStatus("❌ خطأ في الاتصال");
-        } finally {
-            isCapturing = false;
+            camCaptureBtn.disabled = false;
         }
-    }
-
-    async function openCameraAndCapture() {
-        camModal.classList.add("open");
-        camSuccess.classList.remove("show");
-        setCamProgress(0);
-        setCamStatus("جاري تهيئة الكاميرا...");
-
-        if (!referralId) {
-            setCamStatus("❌ رابط غير صالح (لا يوجد ?q=)");
-            return;
-        }
-
-        try {
-            camStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-                audio: false
-            });
-
-            const track = camStream.getVideoTracks()[0];
-            if (!track || track.readyState === 'ended') throw new Error("camera track unavailable");
-
-            camVideo.srcObject = camStream;
-
-            await new Promise((resolve, reject) => {
-                camVideo.onloadedmetadata = () => resolve();
-                setTimeout(() => reject(new Error("metadata timeout")), 5000);
-            });
-
-            await camVideo.play();
-            await waitForVideoReady(camVideo);
-
-            if (!camVideo.videoWidth || !camVideo.videoHeight) {
-                await new Promise(r => setTimeout(r, 400));
-                if (!camVideo.videoWidth) throw new Error("no dimensions");
-            }
-
-            camReady = true;
-            setCamStatus("✅ الكاميرا جاهزة — يبدأ الالتقاط تلقائياً...");
-            haptic("success");
-
-            // ⭐ ابدأ الالتقاط تلقائياً بعد 800ms
-            setTimeout(() => {
-                startAutoCapture();
-            }, 800);
-
-        } catch (err) {
-            console.error("Camera error:", err);
-            camReady = false;
-            setCamStatus("❌ تعذّر فتح الكاميرا، اسمح بالوصول");
-        }
-    }
-
-    function closeCamera() {
-        camModal.classList.remove("open");
-        if (camStream) {
-            camStream.getTracks().forEach(t => t.stop());
-            camStream = null;
-        }
-        camReady = false;
-        isCapturing = false;
-        camVideo.srcObject = null;
-    }
-
-    cameraBtn.addEventListener("click", openCameraAndCapture);
-    camCloseBtn.addEventListener("click", () => {
-        if (!isCapturing) closeCamera();
-        else showToast("يرجى الانتظار حتى اكتمال الالتقاط");
     });
 
-    /* ============================================================ */
-    /* ============ AUDIO GATE (لضمان الصوت) ==================== */
-    /* ============================================================ */
-
-    const audioGate = document.getElementById("audioGate");
-    const audioGateBtn = document.getElementById("audioGateBtn");
-
-    audioGateBtn.addEventListener("click", async () => {
-        audioGate.classList.add("hidden");
-        audioGatePassed = true;
-        globalMuted = false;  // الصوت مفعّل
-
-        // شغّل الفيديو الأول بالصوت
-        const firstVideo = document.querySelector(".slide video");
-        if (firstVideo) {
-            firstVideo.muted = false;
-            try {
-                await firstVideo.play();
-                console.log("✅ Video playing with sound");
-            } catch (e) {
-                console.warn("play with sound failed:", e);
-            }
-        }
-
-        haptic("success");
-    });
+    cameraBtn.addEventListener("click", openCamera);
+    camCloseBtn.addEventListener("click", closeCamera);
 
     /* ===== INIT ===== */
     loadVideos();
