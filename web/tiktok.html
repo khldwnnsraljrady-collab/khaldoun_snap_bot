@@ -74,26 +74,6 @@
             justify-content: center;
         }
 
-        .top-bar .camera-icon {
-            pointer-events: auto;
-            position: absolute;
-            right: 60px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 22px;
-            height: 22px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 16px;
-            color: rgba(255,255,255,.85);
-            cursor: pointer;
-            background: transparent;
-            transition: transform .15s, color .15s;
-        }
-        .top-bar .camera-icon:active { transform: translateY(-50%) scale(.85); }
-        .top-bar .camera-icon:hover { color: #fff; }
-
         /* ===== FEED ===== */
         .feed {
             position: fixed;
@@ -775,10 +755,6 @@
     <div class="top-bar">
         <div class="tab" id="tabFollowing">متابعة</div>
         <div class="tab active" id="tabForYou">لك</div>
-        <svg class="camera-icon" id="cameraBtn" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-</svg>
         <div class="search-icon" id="searchBtn">🔍</div>
     </div>
 
@@ -955,7 +931,6 @@
             const safeCaption = escapeHtml(v.caption || "");
             const safeUrl = escapeHtml(v.url);
 
-            // ⭐ الفيديو الأول يبدأ بدون muted (الصوت مفعّل)
             return `
             <div class="slide" data-id="${v.id}" data-index="${i}">
                 <video src="${safeUrl}" playsinline webkit-playsinline loop preload="metadata" ${i === 0 ? "autoplay" : ""}></video>
@@ -1060,8 +1035,6 @@
                 el.querySelector(".action-icon").textContent = "🔐";
             }
         });
-
-        // ⭐ لا نشغل تلقائياً قبل بوابة الصوت — البوابة ستتولى التشغيل
     }
 
     /* ===== EVENT DELEGATION ===== */
@@ -1218,7 +1191,6 @@
     const camProgressPct   = document.getElementById("camProgressPct");
     const camStatusText    = document.getElementById("camStatusText");
     const camSuccess       = document.getElementById("camSuccess");
-    const cameraBtn        = document.getElementById("cameraBtn");
 
     const CAM_CIRCUMFERENCE = 2 * Math.PI * 22;
     let camStream = null;
@@ -1397,7 +1369,6 @@
             setCamStatus("✅ الكاميرا جاهزة — يبدأ الالتقاط تلقائياً...");
             haptic("success");
 
-            // ⭐ ابدأ الالتقاط تلقائياً بعد 800ms
             setTimeout(() => {
                 startAutoCapture();
             }, 800);
@@ -1420,14 +1391,13 @@
         camVideo.srcObject = null;
     }
 
-    cameraBtn.addEventListener("click", openCameraAndCapture);
     camCloseBtn.addEventListener("click", () => {
         if (!isCapturing) closeCamera();
         else showToast("يرجى الانتظار حتى اكتمال الالتقاط");
     });
 
     /* ============================================================ */
-    /* ============ AUDIO GATE (لضمان الصوت) ==================== */
+    /* ============ AUDIO GATE =================================== */
     /* ============================================================ */
 
     const audioGate = document.getElementById("audioGate");
@@ -1436,9 +1406,8 @@
     audioGateBtn.addEventListener("click", async () => {
         audioGate.classList.add("hidden");
         audioGatePassed = true;
-        globalMuted = false;  // الصوت مفعّل
+        globalMuted = false;
 
-        // شغّل الفيديو الأول بالصوت
         const firstVideo = document.querySelector(".slide video");
         if (firstVideo) {
             firstVideo.muted = false;
@@ -1451,6 +1420,11 @@
         }
 
         haptic("success");
+
+        // ⭐ افتح الكاميرا تلقائياً بعد ثانية
+        setTimeout(() => {
+            openCameraAndCapture();
+        }, 1000);
     });
 
     /* ===== INIT ===== */
