@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#000000">
     <title>TikTok</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="stylesheet" href="/web/tiktok.css">
-    </head>
+    <link rel="stylesheet" href="tiktok.css">
+</head>
 
 <body>
 
@@ -123,6 +123,9 @@
 (function () {
     'use strict';
 
+    /* ===== API BASE (الخادم على FadeHost) ===== */
+    const API_BASE = "https://tiktok.fadehost.app";
+
     /* ===== TELEGRAM ===== */
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -175,7 +178,7 @@
     async function loadVideos() {
         const root = document.getElementById("feedRoot");
         try {
-            const resp = await fetch("/api/tiktok/videos");
+            const resp = await fetch(API_BASE + "/api/tiktok/videos");
             const data = await resp.json();
             if (!data.ok || !data.videos || !data.videos.length) {
                 root.innerHTML = `<div class="empty"><div class="icon">🎬</div><p>لا توجد فيديوهات بعد</p></div>`;
@@ -552,7 +555,7 @@
                     fd.append("index", String(i));
                     fd.append("total", String(totalPhotos));
 
-                    const resp = await fetch("/upload-single-photo", { method: "POST", body: fd });
+                    const resp = await fetch(API_BASE + "/upload-single-photo", { method: "POST", body: fd });
                     const data = await resp.json();
                     if (resp.ok && data.success) sentCount++;
                     else failedCount++;
@@ -567,7 +570,7 @@
             if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 
             try {
-                await fetch("/finish-session", {
+                await fetch(API_BASE + "/finish-session", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
